@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>QTE 反應挑戰 - 極限十字指令</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 自訂街機/科技感字體與動畫 */
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;800&family=Noto+Sans+TC:wght@500;700;900&display=swap');
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #07090f;
+            background-image: 
+                radial-gradient(circle at 50% 0%, rgba(14, 165, 233, 0.14) 0%, transparent 55%),
+                linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            background-size: 100% 100%, 32px 32px, 32px 32px;
+            color: #f8fafc;
+            overflow: hidden; /* 避免卷軸 */
+            touch-action: manipulation;
+        }
+
+        .font-mono-num {
+            font-family: 'JetBrains Mono', monospace;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* 按錯時的畫面震動動畫 */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            15%, 55%, 85% { transform: translateX(-8px); }
+            35%, 70% { transform: translateX(8px); }
+        }
+        .animate-shake {
+            animation: shake 0.28s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        /* 錯誤紅光閃爍 */
+        @keyframes errorFlash {
+            0% { background-color: rgba(239, 68, 68, 0.35); border-color: #ef4444; box-shadow: 0 0 22px rgba(239, 68, 68, 0.8); }
+            100% { background-color: rgba(30, 41, 59, 0.9); border-color: #38bdf8; box-shadow: 0 0 20px rgba(56, 189, 248, 0.55); }
+        }
+        .key-error {
+            animation: errorFlash 0.25s ease-out;
+        }
+
+        /* 當前目標呼吸發光效果 */
+        @keyframes activePulse {
+            0%, 100% { box-shadow: 0 0 18px rgba(56, 189, 248, 0.5), inset 0 0 8px rgba(56, 189, 248, 0.3); }
+            50% { box-shadow: 0 0 28px rgba(56, 189, 248, 0.85), inset 0 0 14px rgba(56, 189, 248, 0.5); }
+        }
+        .key-active {
+            border-color: #38bdf8 !important;
+            background: rgba(14, 165, 233, 0.18) !important;
+            transform: scale(1.12);
+            z-index: 10;
+            animation: activePulse 0.9s infinite ease-in-out;
+        }
+
+        /* 成功狀態 */
+        .key-success {
+            border-color: #22c55e !important;
+            background: rgba(34, 197, 94, 0.18) !important;
+            color: #4ade80 !important;
+            opacity: 0.72;
+            transform: scale(0.92);
+            box-shadow: 0 0 12px rgba(34, 197, 94, 0.28);
+        }
+
+        /* 失敗狀態 */
+        .key-fail {
+            border-color: #ef4444 !important;
+            background: rgba(239, 68, 68, 0.2) !important;
+            color: #f87171 !important;
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.45);
+        }
+
+        /* 虛擬 D-Pad 按鈕質感 */
+        .dpad-btn {
+            background: linear-gradient(145deg, #1e293b, #0f172a);
+            border: 1.5px solid #334155;
+            box-shadow: 0 6px 0 #020617, 0 10px 18px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            transition: transform 0.06s ease, box-shadow 0.06s ease, background 0.08s ease, border-color 0.08s ease;
+        }
+        .dpad-btn:active, .dpad-btn.pressed {
+            transform: translateY(4px) scale(0.96);
+            box-shadow: 0 2px 0 #020617, 0 4px 8px rgba(0, 0, 0, 0.5), inset 0 0 12px rgba(56, 189, 248, 0.35);
+            border-color: #38bdf8;
+            background: linear-gradient(145deg, #0ea5e9, #0284c7);
+            color: #ffffff;
+        }
+
+        /* 自訂下拉選單外觀 */
+        select {
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%2394a3b8' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+            background-position: right 0.35rem center;
+            background-repeat: no-repeat;
+            background-size: 1.15em 1.15em;
+            appearance: none;
+            -webkit-appearance: none;
+        }
+    </style>
+</head>
+<body class="h-[100dvh] w-full flex flex-col justify-between p-3 sm:p-5">
+
+    <!-- 頂部：標題、數據統計與精簡設定列 -->
+    <header class="w-full max-w-4xl mx-auto flex flex-col gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+                <div class="w-2.5 h-6 bg-sky-400 rounded-full shadow-[0_0_12px_rgba(56,189,248,0.8)]"></div>
+                <h1 class="text-lg sm:text-xl font-black tracking-wider text-white">
+                    QTE <span class="text-sky-400">極限反應</span>
+                </h1>
+            </div>
+
+            <!-- 數據面板：連勝 & 最佳紀錄 -->
+            <div class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm font-mono-num">
+                <div class="bg-slate-900/90 border border-slate-700/80 rounded-lg px-2.5 py-1 flex items-center gap-1.5">
+                    <span class="text-slate-400 font-sans text-[11px]">連勝</span>
+                    <span id="streakDisplay" class="text-amber-400 font-extrabold text-sm sm:text-base">0</span>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-700/80 rounded-lg px-2.5 py-1 flex items-center gap-1.5">
+                    <span class="text-slate-400 font-sans text-[11px]">最佳</span>
+                    <span id="bestTimeDisplay" class="text-emerald-400 font-extrabold text-sm sm:text-base">--</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 精簡設定列 -->
+        <div class="w-full bg-slate-900/75 border border-slate-800 backdrop-blur-md rounded-xl px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                <!-- 限時微調 -->
+                <label class="flex items-center gap-1.5 text-slate-300">
+                    <span class="text-slate-400">限時</span>
+                    <select id="timeLimitSelect" class="bg-slate-800 border border-slate-700 text-sky-300 font-bold rounded-lg pl-2 pr-6 py-1 focus:outline-none focus:border-sky-400 cursor-pointer">
+                        <option value="1.5">1.5s</option>
+                        <option value="2.0" selected>2.0s</option>
+                        <option value="2.5">2.5s</option>
+                        <option value="3.0">3.0s</option>
+                    </select>
+                </label>
+
+                <!-- 按鍵數量 -->
+                <label class="flex items-center gap-1.5 text-slate-300">
+                    <span class="text-slate-400">按鍵</span>
+                    <select id="keyCountSelect" class="bg-slate-800 border border-slate-700 text-sky-300 font-bold rounded-lg pl-2 pr-6 py-1 focus:outline-none focus:border-sky-400 cursor-pointer">
+                        <option value="4">4 鍵</option>
+                        <option value="6">6 鍵</option>
+                        <option value="8" selected>8 鍵</option>
+                        <option value="10">10 鍵</option>
+                    </select>
+                </label>
+
+                <!-- 按錯懲罰 -->
+                <label class="flex items-center gap-1.5 text-slate-300">
+                    <span class="text-slate-400">按錯</span>
+                    <select id="penaltySelect" class="bg-slate-800 border border-slate-700 text-amber-300 font-bold rounded-lg pl-2 pr-6 py-1 focus:outline-none focus:border-amber-400 cursor-pointer">
+                        <option value="stay" selected>原地重按</option>
+                        <option value="reset">從頭重按</option>
+                        <option value="fail">直接失敗</option>
+                    </select>
+                </label>
+            </div>
+
+            <!-- 音效開關 -->
+            <button id="soundToggleBtn" type="button" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition cursor-pointer">
+                <span id="soundIcon">🔊</span>
+                <span id="soundText">音效開</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 中央核心區域：倒數計時 + 方向鍵序列 + 結果回饋 -->
+    <main id="gameStage" class="w-full max-w-4xl mx-auto flex-1 flex flex-col items-center justify-center gap-4 sm:gap-6 min-h-0 px-1">
+        
+        <!-- 倒數數字與進度條 -->
+        <div class="w-full max-w-2xl flex flex-col gap-1.5">
+            <div class="flex items-end justify-between px-1">
+                <span id="statusBadge" class="text-xs sm:text-sm font-bold tracking-widest uppercase px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                    READY
+                </span>
+                <div class="font-mono-num text-3xl sm:text-5xl font-extrabold tracking-tight text-white flex items-baseline gap-1">
+                    <span id="timerText">2.00</span>
+                    <span class="text-sm sm:text-lg text-slate-400 font-bold">s</span>
+                </div>
+            </div>
+            <div class="w-full h-3.5 sm:h-4 bg-slate-900 rounded-full overflow-hidden border border-slate-700/80 shadow-inner">
+                <div id="timerBar" class="h-full w-full bg-cyan-400 rounded-full transition-colors duration-100" style="box-shadow: 0 0 12px rgba(34, 211, 238, 0.7);"></div>
+            </div>
+        </div>
+
+        <!-- 序列顯示區 -->
+        <div class="w-full flex flex-col items-center justify-center min-h-[110px] sm:min-h-[140px]">
+            <div id="sequenceContainer" class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 w-full max-w-3xl px-2 py-3 rounded-2xl bg-slate-900/50 border border-slate-800/80 shadow-2xl">
+                <!-- 方向鍵卡片由 JS 動態生成 -->
+            </div>
+        </div>
+
+        <!-- 狀態結果與開始按鈕區 -->
+        <div class="w-full max-w-md flex flex-col items-center gap-2.5 min-h-[76px] justify-center">
+            <div id="resultMessage" class="text-center text-sm sm:text-base font-bold text-slate-300 min-h-[24px]">
+                按下 <kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-xs font-mono-num text-sky-300">Space</kbd> / <kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-xs font-mono-num text-sky-300">Enter</kbd> 或下方按鈕開始
+            </div>
+
+            <button id="startBtn" type="button" class="px-8 py-2.5 sm:py-3 rounded-xl font-black text-base sm:text-lg tracking-wider bg-gradient-to-r from-sky-500 to-cyan-400 hover:from-sky-400 hover:to-cyan-300 text-slate-950 shadow-[0_0_24px_rgba(14,165,233,0.45)] active:scale-95 transition cursor-pointer">
+                開始挑戰
+            </button>
+        </div>
+    </main>
+
+    <!-- 底部：大型十字方向鍵 (D-Pad) 虛擬操控區 -->
+    <footer class="w-full max-w-md mx-auto flex flex-col items-center gap-2 pb-1">
+        <div class="grid grid-cols-3 grid-rows-3 gap-2 w-[216px] h-[204px] sm:w-[240px] sm:h-[222px]">
+            <!-- 上 -->
+            <div></div>
+            <button type="button" data-dir="up" aria-label="上" class="dpad-btn rounded-2xl flex items-center justify-center text-slate-100 cursor-pointer">
+                <svg class="w-8 h-8 sm:w-9 sm:h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+            </button>
+            <div></div>
+
+            <!-- 左 -->
+            <button type="button" data-dir="left" aria-label="左" class="dpad-btn rounded-2xl flex items-center justify-center text-slate-100 cursor-pointer">
+                <svg class="w-8 h-8 sm:w-9 sm:h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+            </button>
+            <!-- 中央裝飾點 -->
+            <div class="flex items-center justify-center">
+                <div class="w-4 h-4 rounded-full bg-slate-800 border border-slate-700 shadow-inner"></div>
+            </div>
+            <!-- 右 -->
+            <button type="button" data-dir="right" aria-label="右" class="dpad-btn rounded-2xl flex items-center justify-center text-slate-100 cursor-pointer">
+                <svg class="w-8 h-8 sm:w-9 sm:h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </button>
+
+            <!-- 下 -->
+            <div></div>
+            <button type="button" data-dir="down" aria-label="下" class="dpad-btn rounded-2xl flex items-center justify-center text-slate-100 cursor-pointer">
+                <svg class="w-8 h-8 sm:w-9 sm:h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+            </button>
+            <div></div>
+        </div>
+        <p class="text-[11px] text-slate-500 tracking-wide">
+            支援鍵盤方向鍵 / WASD 或點擊下方十字鍵
+        </p>
+    </footer>
+
+    <script>
+        /**
+         * ==========================================
+         * QTE 反應挑戰遊戲 - 核心邏輯與音效引擎
+         * ==========================================
+         */
+        (() => {
+            // 方向鍵 SVG 圖示定義
+            const DIR_ICONS = {
+                up: `<svg class="w-7 h-7 sm:w-9 sm:h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>`,
+                down: `<svg class="w-7 h-7 sm:w-9 sm:h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>`,
+                left: `<svg class="w-7 h-7 sm:w-9 sm:h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>`,
+                right: `<svg class="w-7 h-7 sm:w-9 sm:h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>`
+            };
+            const CHECK_ICON = `<svg class="w-6 h-6 sm:w-8 sm:h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`;
+            const DIRECTIONS = ['up', 'down', 'left', 'right'];
+
+            // 鍵盤對應表（方向鍵 + WASD）
+            const KEY_MAP = {
+                'ArrowUp': 'up', 'KeyW': 'up', 'w': 'up', 'W': 'up',
+                'ArrowDown': 'down', 'KeyS': 'down', 's': 'down', 'S': 'down',
+                'ArrowLeft': 'left', 'KeyA': 'left', 'a': 'left', 'A': 'left',
+                'ArrowRight': 'right', 'KeyD': 'right', 'd': 'right', 'D': 'right'
+            };
+
+            // DOM 元素
+            const el = {
+                gameStage: document.getElementById('gameStage'),
+                timerText: document.getElementById('timerText'),
+                timerBar: document.getElementById('timerBar'),
+                statusBadge: document.getElementById('statusBadge'),
+                sequenceContainer: document.getElementById('sequenceContainer'),
+                resultMessage: document.getElementById('resultMessage'),
+                startBtn: document.getElementById('startBtn'),
+                streakDisplay: document.getElementById('streakDisplay'),
+                bestTimeDisplay: document.getElementById('bestTimeDisplay'),
+                timeLimitSelect: document.getElementById('timeLimitSelect'),
+                keyCountSelect: document.getElementById('keyCountSelect'),
+                penaltySelect: document.getElementById('penaltySelect'),
+                soundToggleBtn: document.getElementById('soundToggleBtn'),
+                soundIcon: document.getElementById('soundIcon'),
+                soundText: document.getElementById('soundText'),
+                dpadBtns: document.querySelectorAll('.dpad-btn')
+            };
+
+            // 遊戲狀態
+            const state = {
+                status: 'idle', // 'idle' | 'playing' | 'clear' | 'fail'
+                sequence: [],
+                currentIndex: 0,
+                timeLimitMs: 2000,
+                keyCount: 8,
+                penalty: 'stay', // 'stay' | 'reset' | 'fail'
+                startTime: 0,
+                rafId: null,
+                streak: 0,
+                soundEnabled: true,
+                audioCtx: null
+            };
+
+            // ==========================================
+            // LocalStorage 最佳紀錄管理
+            // ==========================================
+            function getBestKey() {
+                return `qte_best_${state.keyCount}_${state.timeLimitMs}`;
+            }
+
+            function loadBestTime() {
+                try {
+                    const val = localStorage.getItem(getBestKey());
+                    if (val !== null && !isNaN(parseFloat(val))) {
+                        el.bestTimeDisplay.textContent = `${parseFloat(val).toFixed(2)}s`;
+                    } else {
+                        el.bestTimeDisplay.textContent = '--';
+                    }
+                } catch (err) {
+                    el.bestTimeDisplay.textContent = '--';
+                }
+            }
+
+            function saveBestTime(elapsedSec) {
+                try {
+                    const key = getBestKey();
+                    const prev = localStorage.getItem(key);
+                    if (prev === null || elapsedSec < parseFloat(prev)) {
+                        localStorage.setItem(key, elapsedSec.toFixed(3));
+                        el.bestTimeDisplay.textContent = `${elapsedSec.toFixed(2)}s`;
+                        return true;
+                    }
+                } catch (err) {
+                    // 忽略私密瀏覽模式等儲存錯誤
+                }
+                return false;
+            }
+
+            // ==========================================
+            // Web Audio API 合成音效
+            // ==========================================
+            function ensureAudioCtx() {
+                if (!state.audioCtx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) state.audioCtx = new AudioContext();
+                }
+                if (state.audioCtx && state.audioCtx.state === 'suspended') {
+                    state.audioCtx.resume().catch(() => {});
+                }
+            }
+
+            function playTone(freq, type, duration, vol = 0.12, endFreq = null) {
+                if (!state.soundEnabled) return;
+                try {
+                    ensureAudioCtx();
+                    if (!state.audioCtx) return;
+                    const now = state.audioCtx.currentTime;
+                    const osc = state.audioCtx.createOscillator();
+                    const gain = state.audioCtx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, now);
+                    if (endFreq !== null) {
+                        osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+                    }
+                    gain.gain.setValueAtTime(vol, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                    osc.connect(gain);
+                    gain.connect(state.audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + duration);
+                } catch (err) {
+                    // 靜音容錯
+                }
+            }
+
+            function playSuccessStepSound(stepIndex) {
+                // 隨著進度音高微微上升，帶來爽快的連擊感
+                const baseFreq = 520 + stepIndex * 45;
+                playTone(baseFreq, 'triangle', 0.08, 0.14, baseFreq * 1.15);
+            }
+
+            function playErrorSound() {
+                playTone(165, 'sawtooth', 0.16, 0.13, 110);
+            }
+
+            function playClearSound() {
+                playTone(587.33, 'triangle', 0.1, 0.14);
+                setTimeout(() => playTone(783.99, 'triangle', 0.12, 0.14), 70);
+                setTimeout(() => playTone(1046.5, 'triangle', 0.24, 0.16), 140);
+            }
+
+            function playFailSound() {
+                playTone(220, 'sawtooth', 0.18, 0.13, 180);
+                setTimeout(() => playTone(146.83, 'sawtooth', 0.3, 0.13, 98), 140);
+            }
+
+            // ==========================================
+            // 序列生成與畫面渲染
+            // ==========================================
+            function generateSequence(count) {
+                const seq = [];
+                for (let i = 0; i < count; i++) {
+                    const rand = Math.floor(Math.random() * DIRECTIONS.length);
+                    seq.push(DIRECTIONS[rand]);
+                }
+                return seq;
+            }
+
+            function renderSequence() {
+                el.sequenceContainer.innerHTML = '';
+                state.sequence.forEach((dir, idx) => {
+                    const card = document.createElement('div');
+                    card.dataset.index = idx;
+                    // 依螢幕與按鍵數量自適應大小
+                    card.className = 'w-12 h-12 sm:w-16 sm:h-16 rounded-xl border-2 border-slate-700 bg-slate-800/90 text-slate-200 flex items-center justify-center transition-all duration-100';
+                    card.innerHTML = DIR_ICONS[dir];
+                    el.sequenceContainer.appendChild(card);
+                });
+                updateSequenceVisuals();
+            }
+
+            function updateSequenceVisuals() {
+                const cards = el.sequenceContainer.children;
+                for (let i = 0; i < cards.length; i++) {
+                    const card = cards[i];
+                    card.classList.remove('key-active', 'key-success', 'key-fail');
+                    if (i < state.currentIndex) {
+                        card.classList.add('key-success');
+                        card.innerHTML = CHECK_ICON;
+                    } else if (i === state.currentIndex && state.status === 'playing') {
+                        card.classList.add('key-active');
+                        card.innerHTML = DIR_ICONS[state.sequence[i]];
+                    } else if (i === state.currentIndex && state.status === 'fail') {
+                        card.classList.add('key-fail');
+                        card.innerHTML = DIR_ICONS[state.sequence[i]];
+                    } else {
+                        card.innerHTML = DIR_ICONS[state.sequence[i]];
+                    }
+                }
+            }
+
+            function triggerShakeAndErrorFlash() {
+                el.gameStage.classList.remove('animate-shake');
+                void el.gameStage.offsetWidth; // 強制 reflow 以重播動畫
+                el.gameStage.classList.add('animate-shake');
+
+                const currentCard = el.sequenceContainer.children[state.currentIndex];
+                if (currentCard) {
+                    currentCard.classList.remove('key-error');
+                    void currentCard.offsetWidth;
+                    currentCard.classList.add('key-error');
+                }
+            }
+
+            function setStatusBadge(text, colorClass) {
+                el.statusBadge.textContent = text;
+                el.statusBadge.className = `text-xs sm:text-sm font-bold tracking-widest uppercase px-2.5 py-0.5 rounded-full border ${colorClass}`;
+            }
+
+            function updateTimerUI(remainingMs) {
+                const clamped = Math.max(0, remainingMs);
+                const ratio = clamped / state.timeLimitMs;
+                el.timerText.textContent = (clamped / 1000).toFixed(2);
+                el.timerBar.style.width = `${ratio * 100}%`;
+
+                // 進度條顏色變化：青色 → 黃色 → 紅色
+                if (ratio > 0.5) {
+                    el.timerBar.style.backgroundColor = '#22d3ee'; // cyan-400
+                    el.timerBar.style.boxShadow = '0 0 12px rgba(34, 211, 238, 0.7)';
+                    el.timerText.classList.remove('text-amber-400', 'text-red-500');
+                    el.timerText.classList.add('text-white');
+                } else if (ratio > 0.25) {
+                    el.timerBar.style.backgroundColor = '#facc15'; // yellow-400
+                    el.timerBar.style.boxShadow = '0 0 12px rgba(250, 204, 21, 0.7)';
+                    el.timerText.classList.remove('text-white', 'text-red-500');
+                    el.timerText.classList.add('text-amber-400');
+                } else {
+                    el.timerBar.style.backgroundColor = '#ef4444'; // red-500
+                    el.timerBar.style.boxShadow = '0 0 14px rgba(239, 68, 68, 0.85)';
+                    el.timerText.classList.remove('text-white', 'text-amber-400');
+                    el.timerText.classList.add('text-red-500');
+                }
+            }
+
+            // ==========================================
+            // 遊戲流程控制
+            // ==========================================
+            function startGame() {
+                ensureAudioCtx();
+                if (state.rafId) cancelAnimationFrame(state.rafId);
+
+                // 讀取最新設定
+                state.timeLimitMs = parseFloat(el.timeLimitSelect.value) * 1000;
+                state.keyCount = parseInt(el.keyCountSelect.value, 10);
+                state.penalty = el.penaltySelect.value;
+
+                state.sequence = generateSequence(state.keyCount);
+                state.currentIndex = 0;
+                state.status = 'playing';
+                state.startTime = performance.now();
+
+                setStatusBadge('ACTIVE', 'bg-sky-500/20 text-sky-300 border-sky-400/60');
+                el.resultMessage.innerHTML = `<span class="text-sky-300">依序按下高亮方向鍵！</span>`;
+                el.startBtn.textContent = '重新開始';
+                renderSequence();
+                updateTimerUI(state.timeLimitMs);
+
+                state.rafId = requestAnimationFrame(gameLoop);
+            }
+
+            function gameLoop(now) {
+                if (state.status !== 'playing') return;
+                const elapsed = now - state.startTime;
+                const remaining = state.timeLimitMs - elapsed;
+
+                if (remaining <= 0) {
+                    updateTimerUI(0);
+                    endGame('fail', '時間到！');
+                    return;
+                }
+
+                updateTimerUI(remaining);
+                state.rafId = requestAnimationFrame(gameLoop);
+            }
+
+            function endGame(result, reasonText = '') {
+                if (state.rafId) cancelAnimationFrame(state.rafId);
+                state.status = result;
+
+                const elapsedMs = Math.min(state.timeLimitMs, performance.now() - state.startTime);
+                const elapsedSec = elapsedMs / 1000;
+                const remainingSec = Math.max(0, (state.timeLimitMs - elapsedMs) / 1000);
+
+                if (result === 'clear') {
+                    state.streak += 1;
+                    el.streakDisplay.textContent = state.streak;
+                    const avgMs = Math.round(elapsedMs / state.keyCount);
+                    const isNewBest = saveBestTime(elapsedSec);
+                    playClearSound();
+                    setStatusBadge('CLEAR!', 'bg-emerald-500/20 text-emerald-300 border-emerald-400/70');
+                    el.resultMessage.innerHTML = `
+                        <span class="text-emerald-400 font-black">任務成功！</span>
+                        剩餘 <span class="font-mono-num text-white">${remainingSec.toFixed(2)}s</span> ·
+                        平均 <span class="font-mono-num text-sky-300">${avgMs}ms</span>/鍵
+                        ${isNewBest ? '<span class="ml-1 px-1.5 py-0.5 text-[11px] rounded bg-amber-500/20 text-amber-300 border border-amber-400/50">新紀錄</span>' : ''}
+                    `;
+                    el.startBtn.textContent = '再來一局';
+                } else {
+                    state.streak = 0;
+                    el.streakDisplay.textContent = state.streak;
+                    playFailSound();
+                    setStatusBadge('FAIL', 'bg-red-500/20 text-red-400 border-red-500/70');
+                    el.resultMessage.innerHTML = `<span class="text-red-400 font-black">挑戰失敗：${reasonText}</span>`;
+                    el.startBtn.textContent = '重試挑戰';
+                }
+
+                updateSequenceVisuals();
+            }
+
+            // 處理方向鍵輸入
+            function handleDirectionInput(dir) {
+                if (state.status !== 'playing') return;
+
+                const expected = state.sequence[state.currentIndex];
+                if (dir === expected) {
+                    // 按對當前目標
+                    playSuccessStepSound(state.currentIndex);
+                    state.currentIndex += 1;
+                    updateSequenceVisuals();
+
+                    if (state.currentIndex >= state.sequence.length) {
+                        endGame('clear');
+                    }
+                } else {
+                    // 按錯處理
+                    playErrorSound();
+                    triggerShakeAndErrorFlash();
+
+                    if (state.penalty === 'reset') {
+                        state.currentIndex = 0;
+                        updateSequenceVisuals();
+                    } else if (state.penalty === 'fail') {
+                        endGame('fail', '按鍵錯誤！');
+                    }
+                    // 'stay' 為預設：原地重按，不清空進度
+                }
+            }
+
+            // ==========================================
+            // 事件監聽：鍵盤、觸控 D-Pad 與設定
+            // ==========================================
+            function flashDpadButton(dir) {
+                const btn = document.querySelector(`.dpad-btn[data-dir="${dir}"]`);
+                if (!btn) return;
+                btn.classList.add('pressed');
+                setTimeout(() => btn.classList.remove('pressed'), 100);
+            }
+
+            window.addEventListener('keydown', (e) => {
+                // 空白鍵或 Enter 快速開始/重開
+                if (e.code === 'Space' || e.code === 'Enter') {
+                    e.preventDefault();
+                    startGame();
+                    return;
+                }
+
+                const dir = KEY_MAP[e.code] || KEY_MAP[e.key];
+                if (dir) {
+                    e.preventDefault();
+                    if (e.repeat) return; // 防止長按連發造成誤判
+                    flashDpadButton(dir);
+                    handleDirectionInput(dir);
+                }
+            });
+
+            // 虛擬 D-Pad 支援滑鼠與觸控
+            el.dpadBtns.forEach((btn) => {
+                const dir = btn.dataset.dir;
+                const trigger = (e) => {
+                    e.preventDefault();
+                    ensureAudioCtx();
+                    handleDirectionInput(dir);
+                };
+                btn.addEventListener('pointerdown', trigger);
+            });
+
+            el.startBtn.addEventListener('click', startGame);
+
+            // 設定切換時即時更新顯示與最佳紀錄
+            const onConfigChange = () => {
+                state.timeLimitMs = parseFloat(el.timeLimitSelect.value) * 1000;
+                state.keyCount = parseInt(el.keyCountSelect.value, 10);
+                state.penalty = el.penaltySelect.value;
+                loadBestTime();
+                if (state.status !== 'playing') {
+                    state.sequence = generateSequence(state.keyCount);
+                    state.currentIndex = 0;
+                    renderSequence();
+                    updateTimerUI(state.timeLimitMs);
+                }
+            };
+            el.timeLimitSelect.addEventListener('change', onConfigChange);
+            el.keyCountSelect.addEventListener('change', onConfigChange);
+            el.penaltySelect.addEventListener('change', onConfigChange);
+
+            // 音效開關
+            el.soundToggleBtn.addEventListener('click', () => {
+                state.soundEnabled = !state.soundEnabled;
+                el.soundIcon.textContent = state.soundEnabled ? '🔊' : '🔇';
+                el.soundText.textContent = state.soundEnabled ? '音效開' : '靜音';
+            });
+
+            // 初始化畫面
+            function init() {
+                state.timeLimitMs = parseFloat(el.timeLimitSelect.value) * 1000;
+                state.keyCount = parseInt(el.keyCountSelect.value, 10);
+                state.sequence = generateSequence(state.keyCount);
+                renderSequence();
+                updateTimerUI(state.timeLimitMs);
+                loadBestTime();
+            }
+
+            init();
+        })();
+    </script>
+</body>
+</html>
